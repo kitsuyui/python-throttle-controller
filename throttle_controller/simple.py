@@ -196,14 +196,25 @@ class SimpleThrottleController(ThrottleController):
                 str(k): v.total_seconds()
                 for k, v in self.cooldown_times.items()
             },
+            "max_wait": (
+                self.max_wait.total_seconds()
+                if self.max_wait is not None
+                else None
+            ),
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> SimpleThrottleController:
         """Restore controller state from a dict produced by to_dict()."""
+        max_wait = data.get("max_wait")
         controller = cls(
             default_cooldown_time=datetime.timedelta(
                 seconds=float(data["default_cooldown_time"]),
+            ),
+            max_wait=(
+                datetime.timedelta(seconds=float(max_wait))
+                if max_wait is not None
+                else None
             ),
         )
         controller.last_use_times = {

@@ -441,3 +441,36 @@ def test_wait_if_needed_emits_log(
     with caplog.at_level(logging.DEBUG, logger="throttle_controller.simple"):
         throttle.wait_if_needed("api-key")
     assert any("api-key" in r.message for r in caplog.records)
+
+
+def test_to_dict_from_dict_preserves_max_wait() -> None:
+    import json
+
+    now = datetime.datetime(2026, 1, 1, 12, 0, 0)
+    throttle = SimpleThrottleController(
+        default_cooldown_time=datetime.timedelta(seconds=60.0),
+        max_wait=datetime.timedelta(seconds=5.0),
+        now=lambda: now,
+    )
+    throttle.record_use_time("api", now)
+
+    data = json.loads(json.dumps(throttle.to_dict()))
+    assert data["max_wait"] == 5.0
+    restored = SimpleThrottleController.from_dict(data)
+    restored.now = lambda: now
+
+    assert restored.max_wait == datetime.timedelta(seconds=5.0)
+    with pytest.raises(TimeoutError):
+        restored.wait_if_needed("api")
+
+
+def test_to_dict_from_dict_without_max_wait() -> None:
+    throttle = SimpleThrottleController(
+        default_cooldown_time=datetime.timedelta(seconds=1.0),
+    )
+    data = throttle.to_dict()
+    assert data["max_wait"] is None
+    assert SimpleThrottleController.from_dict(data).max_wait is None
+
+    legacy = {"default_cooldown_time": 1.0}
+    assert SimpleThrottleController.from_dict(legacy).max_wait is None
